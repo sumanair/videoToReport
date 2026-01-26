@@ -1,0 +1,94 @@
+import { useState } from 'react';
+import { api, Video } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Youtube, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+
+interface YouTubeInputProps {
+  onVideoAdded: (video: Video) => void;
+}
+
+const YOUTUBE_REGEX = /^(https?:\/\/)?(www\.)?(youtube\.com\/(watch\?v=|embed\/|v\/)|youtu\.be\/)[\w-]+/;
+
+export function YouTubeInput({ onVideoAdded }: YouTubeInputProps) {
+  const [url, setUrl] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+
+  const isValidUrl = YOUTUBE_REGEX.test(url);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isValidUrl || loading) return;
+
+    setLoading(true);
+    setError(null);
+    setSuccess(false);
+
+    try {
+      const video = await api.addYouTubeVideo(url);
+      setSuccess(true);
+      onVideoAdded(video);
+      setUrl('');
+      setTimeout(() => setSuccess(false), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to add video');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-3">
+      <div className="flex items-center gap-2 text-muted-foreground mb-2">
+        <Youtube className="w-5 h-5 text-destructive" />
+        <span className="text-sm font-medium">Or add a YouTube video</span>
+      </div>
+      
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Input
+            type="url"
+            placeholder="https://www.youtube.com/watch?v=..."
+            value={url}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              setError(null);
+            }}
+            disabled={loading}
+            className="bg-secondary/50 border-border focus-visible:ring-primary"
+          />
+          {success && (
+            <CheckCircle2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-success" />
+          )}
+        </div>
+        
+        <Button
+          type="submit"
+          disabled={!isValidUrl || loading}
+          className="bg-primary text-primary-foreground hover:bg-primary/90"
+        >
+          {loading ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            'Add'
+          )}
+        </Button>
+      </div>
+      
+      {error && (
+        <div className="flex items-center gap-2 text-sm text-destructive animate-fade-in">
+          <AlertCircle className="w-4 h-4" />
+          <span>{error}</span>
+        </div>
+      )}
+      
+      {url && !isValidUrl && (
+        <p className="text-sm text-muted-foreground">
+          Please enter a valid YouTube URL
+        </p>
+      )}
+    </form>
+  );
+}
