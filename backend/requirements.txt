@@ -10,4 +10,8 @@ ffmpeg-python
 pydantic
 pydantic-settings
 aiofiles
-
+aiohttp
+aioboto3
+azure-storage-blob
+ibm-watson
+pyodbc

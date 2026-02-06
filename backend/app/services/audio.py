@@ -21,59 +21,35 @@ async def extract_audio(video_path: str, video_id: int) -> str:
     
     try:
         logger.info(f"Extracting audio from {video_path}")
-        
-        # Step 1: Extract and convert to basic WAV format
-        stream = ffmpeg.input(video_path)
-        stream = ffmpeg.output(
-            stream,
-            audio_path,
-            format='wav',
-            acodec='pcm_s16le',
-            ac=1,  # Mono
-            ar='16000'  # 16kHz
-        )
-        ffmpeg.run(stream, overwrite_output=True, capture_stdout=True, capture_stderr=True)
-        
-        logger.info("Applying comprehensive audio preprocessing for optimal speech recognition...")
-        
-        # Step 2: Apply comprehensive preprocessing filters
-        # - highpass: Remove low-frequency noise (below 80Hz)
-        # - lowpass: Remove high-frequency noise (above 8kHz, speech is typically 300-3400Hz)
-        # - compand: Dynamic range compression (evens out volume levels, makes speech clearer)
-        # - volume: Normalize volume levels
-        # - aresample: Ensure correct sample rate
-        temp_path = audio_path + '.processed'
-        try:
-            stream = ffmpeg.input(audio_path)
+        threads = settings.audio_ffmpeg_threads
+        if settings.audio_preprocessing_enabled:
+            logger.info("Audio preprocessing enabled (single-pass)")
+            filter_chain = 'highpass=f=80,lowpass=f=8000,volume=1.0,aresample=16000'
+            stream = ffmpeg.input(video_path)
             stream = ffmpeg.output(
                 stream,
-                temp_path,
+                audio_path,
                 format='wav',
                 acodec='pcm_s16le',
-                ac=1,
-                ar='16000',
-                af='highpass=f=80,lowpass=f=8000,compand=attacks=0.3:decays=0.8:points=-90/-90|-60/-60|-40/-30|-30/-20|0/0,volume=1.0,aresample=16000'
+                ac=1,  # Mono
+                ar='16000',  # 16kHz
+                af=filter_chain,
+                threads=threads
             )
             ffmpeg.run(stream, overwrite_output=True, capture_stdout=True, capture_stderr=True)
-        except ffmpeg.Error as e:
-            # If complex filters fail, try simpler preprocessing
-            logger.warning(f"Complex preprocessing failed, trying simpler filters: {e}")
-            stream = ffmpeg.input(audio_path)
+        else:
+            logger.info("Audio preprocessing disabled (fast path)")
+            stream = ffmpeg.input(video_path)
             stream = ffmpeg.output(
                 stream,
-                temp_path,
+                audio_path,
                 format='wav',
                 acodec='pcm_s16le',
-                ac=1,
-                ar='16000',
-                af='highpass=f=80,lowpass=f=8000,volume=1.0,aresample=16000'
+                ac=1,  # Mono
+                ar='16000',  # 16kHz
+                threads=threads
             )
             ffmpeg.run(stream, overwrite_output=True, capture_stdout=True, capture_stderr=True)
-        
-        # Replace original with processed version
-        if os.path.exists(temp_path):
-            os.replace(temp_path, audio_path)
-            logger.info("Audio preprocessing completed")
         
         # Verify the audio file was created and get its info
         if not os.path.exists(audio_path):
@@ -83,36 +59,37 @@ async def extract_audio(video_path: str, video_id: int) -> str:
         logger.info(f"Audio extracted successfully: {audio_path} ({file_size} bytes)")
         
         # Verify audio format using ffprobe - must match Azure Speech SDK requirements
-        try:
-            probe = ffmpeg.probe(audio_path)
-            audio_stream = next((stream for stream in probe['streams'] if stream['codec_type'] == 'audio'), None)
-            if audio_stream:
-                codec = audio_stream.get('codec_name', '')
-                sample_rate = audio_stream.get('sample_rate', '')
-                channels = audio_stream.get('channels', '')
-                duration = audio_stream.get('duration', 'unknown')
-                
-                logger.info(f"Audio format verified: codec={codec}, "
-                          f"sample_rate={sample_rate}, "
-                          f"channels={channels}, "
-                          f"duration={duration}s")
-                
-                # Validate format matches Azure Speech SDK requirements
-                if codec != 'pcm_s16le':
-                    logger.warning(f"Audio codec is {codec}, expected pcm_s16le for Azure Speech")
-                if str(sample_rate) != '16000':
-                    logger.warning(f"Sample rate is {sample_rate}, expected 16000 for Azure Speech")
-                if str(channels) != '1':
-                    logger.warning(f"Channels is {channels}, expected 1 (mono) for Azure Speech")
-                
-                # Check format container
-                format_name = probe.get('format', {}).get('format_name', '')
-                if 'wav' not in format_name.lower():
-                    logger.warning(f"Container format is {format_name}, expected WAV")
-            else:
-                logger.warning("Could not find audio stream in probe result")
-        except Exception as probe_error:
-            logger.warning(f"Could not probe audio file: {probe_error}")
+        if settings.audio_ffprobe_enabled:
+            try:
+                probe = ffmpeg.probe(audio_path)
+                audio_stream = next((stream for stream in probe['streams'] if stream['codec_type'] == 'audio'), None)
+                if audio_stream:
+                    codec = audio_stream.get('codec_name', '')
+                    sample_rate = audio_stream.get('sample_rate', '')
+                    channels = audio_stream.get('channels', '')
+                    duration = audio_stream.get('duration', 'unknown')
+                    
+                    logger.info(f"Audio format verified: codec={codec}, "
+                              f"sample_rate={sample_rate}, "
+                              f"channels={channels}, "
+                              f"duration={duration}s")
+                    
+                    # Validate format matches Azure Speech SDK requirements
+                    if codec != 'pcm_s16le':
+                        logger.warning(f"Audio codec is {codec}, expected pcm_s16le for Azure Speech")
+                    if str(sample_rate) != '16000':
+                        logger.warning(f"Sample rate is {sample_rate}, expected 16000 for Azure Speech")
+                    if str(channels) != '1':
+                        logger.warning(f"Channels is {channels}, expected 1 (mono) for Azure Speech")
+                    
+                    # Check format container
+                    format_name = probe.get('format', {}).get('format_name', '')
+                    if 'wav' not in format_name.lower():
+                        logger.warning(f"Container format is {format_name}, expected WAV")
+                else:
+                    logger.warning("Could not find audio stream in probe result")
+            except Exception as probe_error:
+                logger.warning(f"Could not probe audio file: {probe_error}")
         
         return audio_path
     except ffmpeg.Error as e:
@@ -247,5 +224,61 @@ async def split_audio_into_chunks(audio_path: str, video_id: int, chunk_duration
     return chunk_paths
 
 
+async def split_audio_into_chunks_with_offsets(
+    audio_path: str,
+    video_id: int,
+    chunk_duration: int = 300
+) -> list[dict]:
+    """
+    Split a large audio file into smaller chunks with start-time offsets.
+    Returns list of dicts: { path: str, start_time: float }.
+    """
+    import logging
+    logger = logging.getLogger(__name__)
 
+    duration = get_audio_duration(audio_path)
+    logger.info(f"Audio duration: {duration} seconds, splitting into {chunk_duration}s chunks with offsets")
+
+    if duration <= chunk_duration:
+        return [{"path": audio_path, "start_time": 0.0}]
+
+    audio_dir = os.path.join(settings.upload_dir, "audio")
+    chunk_meta = []
+    num_chunks = int(duration / chunk_duration) + (1 if duration % chunk_duration > 0 else 0)
+
+    logger.info(f"Splitting audio into {num_chunks} chunks")
+
+    for i in range(num_chunks):
+        start_time = i * chunk_duration
+        chunk_filename = f"audio_{video_id}_chunk_{i}.wav"
+        chunk_path = os.path.join(audio_dir, chunk_filename)
+
+        try:
+            stream = ffmpeg.input(audio_path, ss=start_time, t=chunk_duration)
+            stream = ffmpeg.output(
+                stream,
+                chunk_path,
+                format='wav',
+                acodec='pcm_s16le',
+                ac=1,
+                ar='16000',
+                af='highpass=f=80,lowpass=f=8000,compand=attacks=0.3:decays=0.8:points=-90/-90|-60/-60|-40/-30|-30/-20|0/0,volume=1.0,aresample=16000'
+            )
+            ffmpeg.run(stream, overwrite_output=True, capture_stdout=True, capture_stderr=True)
+
+            if os.path.exists(chunk_path):
+                chunk_size = os.path.getsize(chunk_path)
+                logger.info(f"Created chunk {i+1}/{num_chunks}: {chunk_path} ({chunk_size} bytes)")
+                chunk_meta.append({"path": chunk_path, "start_time": float(start_time)})
+            else:
+                logger.warning(f"Chunk {i+1} was not created")
+        except ffmpeg.Error as e:
+            error_msg = e.stderr.decode() if e.stderr else str(e)
+            logger.error(f"Failed to create chunk {i+1}: {error_msg}")
+
+    if not chunk_meta:
+        raise Exception("Failed to create any audio chunks")
+
+    logger.info(f"Successfully created {len(chunk_meta)} audio chunks with offsets")
+    return chunk_meta
 

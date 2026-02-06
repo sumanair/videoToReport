@@ -1,0 +1,9 @@
+tunnel: 9c69d710-d413-4444-8729-81ddc72e79f5
+credentials-file: /Users/sumapnair/.cloudflared/9c69d710-d413-4444-8729-81ddc72e79f5.json
+
+ingress:
+  - hostname: backend.<your-domain>
+    service: http://localhost:8005
+  - hostname: mcp.<your-domain>
+    service: http://localhost:8006
+  - service: http_status:404

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, Video } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Youtube, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 
 interface YouTubeInputProps {
@@ -15,6 +16,8 @@ export function YouTubeInput({ onVideoAdded }: YouTubeInputProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const defaultProvider = (import.meta.env.VITE_TRANSCRIPTION_PROVIDER_DEFAULT as 'azure' | 'ibm' | undefined) || 'azure';
+  const [transcriptionProvider, setTranscriptionProvider] = useState<'azure' | 'ibm'>(defaultProvider);
 
   const isValidUrl = YOUTUBE_REGEX.test(url);
 
@@ -27,7 +30,10 @@ export function YouTubeInput({ onVideoAdded }: YouTubeInputProps) {
     setSuccess(false);
 
     try {
-      const video = await api.addYouTubeVideo(url);
+      const video = await api.uploadYouTubeVideo({
+        url,
+        transcription_provider: transcriptionProvider
+      });
       setSuccess(true);
       onVideoAdded(video);
       setUrl('');
@@ -63,6 +69,16 @@ export function YouTubeInput({ onVideoAdded }: YouTubeInputProps) {
             <CheckCircle2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-success" />
           )}
         </div>
+        
+        <Select value={transcriptionProvider} onValueChange={(value: 'azure' | 'ibm') => setTranscriptionProvider(value)}>
+          <SelectTrigger className="w-32">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ibm">IBM Watson</SelectItem>
+            <SelectItem value="azure">Azure</SelectItem>
+          </SelectContent>
+        </Select>
         
         <Button
           type="submit"

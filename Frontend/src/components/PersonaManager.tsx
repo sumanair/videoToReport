@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Persona } from '@/lib/api';
+import { useEffect, useState } from 'react';
+import { api, Persona } from '@/lib/api';
 import { PersonaForm } from './PersonaForm';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,6 +30,7 @@ interface PersonaManagerProps {
   onCreatePersona: (name: string, promptText: string) => Promise<Persona>;
   onUpdatePersona: (id: number, name: string, promptText: string) => Promise<Persona>;
   onDeletePersona: (id: number) => Promise<void>;
+  onSeedPersonas: () => Promise<{ created: number; skipped: number }>;
 }
 
 export function PersonaManager({
@@ -40,12 +41,37 @@ export function PersonaManager({
   onCreatePersona,
   onUpdatePersona,
   onDeletePersona,
+  onSeedPersonas,
 }: PersonaManagerProps) {
   const [formMode, setFormMode] = useState<'list' | 'create' | 'edit'>('list');
   const [editingPersona, setEditingPersona] = useState<Persona | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<Persona | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+  const [seedMissing, setSeedMissing] = useState<number | null>(null);
+  const [seedTotal, setSeedTotal] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    const loadStatus = async () => {
+      try {
+        const status = await api.getSeedStatus();
+        if (!active) return;
+        setSeedMissing(status.missing);
+        setSeedTotal(status.total);
+      } catch (err) {
+        if (!active) return;
+        setSeedMissing(null);
+        setSeedTotal(null);
+      }
+    };
+    loadStatus();
+    return () => {
+      active = false;
+    };
+  }, [open, personas.length]);
 
   const handleCreate = async (name: string, promptText: string) => {
     try {
@@ -94,6 +120,21 @@ export function PersonaManager({
     setEditingPersona(null);
   };
 
+  const handleSeed = async () => {
+    try {
+      setSeeding(true);
+      const result = await onSeedPersonas();
+      toast.success(`Seeded ${result.created} personas${result.skipped ? `, skipped ${result.skipped}` : ''}`);
+      const status = await api.getSeedStatus();
+      setSeedMissing(status.missing);
+      setSeedTotal(status.total);
+    } catch (err) {
+      toast.error('Failed to seed personas');
+    } finally {
+      setSeeding(false);
+    }
+  };
+
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -109,13 +150,33 @@ export function PersonaManager({
 
           {formMode === 'list' ? (
             <div className="space-y-4">
-              <Button
-                onClick={() => setFormMode('create')}
-                className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                Create New Persona
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  onClick={() => setFormMode('create')}
+                  className="flex-1 min-w-[180px] bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Create New Persona
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={handleSeed}
+                  disabled={seeding || (seedTotal !== null && seedTotal > 0 && seedMissing === 0)}
+                  className="flex-1 min-w-[180px]"
+                  title={seedMissing === 0 ? 'All starter personas already added' : 'Seed starter personas'}
+                >
+                  {seeding ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Seeding...
+                    </>
+                  ) : (
+                    seedTotal && seedTotal > 0 && seedMissing === 0
+                      ? 'Seeded'
+                      : `Seed Starters${seedTotal ? ` (${seedMissing}/${seedTotal})` : ''}`
+                  )}
+                </Button>
+              </div>
 
               <ScrollArea className="h-[300px] pr-4">
                 {loading ? (

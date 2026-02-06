@@ -1,10 +1,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 import logging
 import sys
 
 from app.database import init_db
-from app.config import ensure_upload_dir
+from app.config import ensure_upload_dir, get_settings
 from app.routers import videos, chat, personas
 
 # Configure logging
@@ -22,6 +23,11 @@ app = FastAPI(
     description="API for video transcription and chat with Azure OpenAI",
     version="1.0.0"
 )
+
+settings = get_settings()
+
+# Serve local uploads for dev (audio/video outputs)
+app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")
 
 # Configure CORS
 app.add_middleware(
@@ -76,4 +82,3 @@ async def config_check():
         "upload_dir": settings.upload_dir,
         "database_url": "configured" if settings.database_url else "NOT SET"
     }
-

@@ -68,7 +68,7 @@ export function ChatInterface({
     try {
       let fullContent = '';
       
-      const stream = api.streamChatMessage({
+      const stream = api.chatStream({
         video_ids: selectedIds,
         message: userMessage.content,
         persona_id: selectedPersonaId,

@@ -3,6 +3,7 @@ import { useDropzone } from 'react-dropzone';
 import { api, Video } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Upload, FileVideo, CheckCircle2, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -15,6 +16,8 @@ export function VideoUpload({ onUploadComplete }: VideoUploadProps) {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const defaultProvider = (import.meta.env.VITE_TRANSCRIPTION_PROVIDER_DEFAULT as 'azure' | 'ibm' | undefined) || 'azure';
+  const [transcriptionProvider, setTranscriptionProvider] = useState<'azure' | 'ibm'>(defaultProvider);
 
   const onDrop = useCallback(async (acceptedFiles: File[]) => {
     const file = acceptedFiles[0];
@@ -26,7 +29,7 @@ export function VideoUpload({ onUploadComplete }: VideoUploadProps) {
     setSuccess(false);
 
     try {
-      const video = await api.uploadVideo(file, setProgress);
+      const video = await api.uploadVideo(file, setProgress, transcriptionProvider);
       setSuccess(true);
       onUploadComplete(video);
       setTimeout(() => setSuccess(false), 3000);
@@ -36,7 +39,7 @@ export function VideoUpload({ onUploadComplete }: VideoUploadProps) {
       setUploading(false);
       setProgress(0);
     }
-  }, [onUploadComplete]);
+  }, [onUploadComplete, transcriptionProvider]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
@@ -104,6 +107,19 @@ export function VideoUpload({ onUploadComplete }: VideoUploadProps) {
             </>
           )}
         </div>
+      </div>
+      
+      <div className="flex items-center justify-between text-sm">
+        <span className="text-muted-foreground">Transcription provider:</span>
+        <Select value={transcriptionProvider} onValueChange={(value: 'azure' | 'ibm') => setTranscriptionProvider(value)}>
+          <SelectTrigger className="w-40">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ibm">IBM Watson</SelectItem>
+            <SelectItem value="azure">Azure Speech</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
     </div>
   );

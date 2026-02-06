@@ -13,7 +13,10 @@ export function usePersonas() {
       const data = await api.getPersonas();
       setPersonas(data);
     } catch (err) {
+      console.error('Failed to fetch personas:', err);
       setError(err instanceof Error ? err.message : 'Failed to fetch personas');
+      // Keep personas as empty array on error
+      setPersonas([]);
     } finally {
       setLoading(false);
     }
@@ -44,6 +47,12 @@ export function usePersonas() {
     setPersonas(prev => prev.filter(p => p.id !== id));
   }, []);
 
+  const seedPersonas = useCallback(async () => {
+    const result = await api.seedPersonas();
+    await fetchPersonas();
+    return result;
+  }, [fetchPersonas]);
+
   return { 
     personas, 
     loading, 
@@ -51,6 +60,7 @@ export function usePersonas() {
     refresh, 
     createPersona, 
     updatePersona, 
-    deletePersona 
+    deletePersona,
+    seedPersonas
   };
 }

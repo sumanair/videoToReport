@@ -2,13 +2,19 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
 import logging
+from app.services.persona_seed import get_persona_starters
 
 from app.database import get_db
 from app.schemas.persona import Persona
 from app.models import PersonaResponse, PersonaListResponse, PersonaCreate, PersonaUpdate
+from app.auth import require_auth
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_auth)])
+
+
+def _parse_persona_starters() -> List[dict]:
+    return get_persona_starters()
 
 
 @router.get("", response_model=PersonaListResponse)
@@ -44,6 +50,42 @@ async def create_persona(
     logger.info(f"Created persona id={persona.id}")
     
     return persona
+
+
+@router.post("/seed")
+async def seed_personas(db: Session = Depends(get_db)):
+    """Seed starter personas from persona_starters.md (skips existing names)."""
+    starters = _parse_persona_starters()
+
+    if not starters:
+        raise HTTPException(status_code=500, detail="No personas found in seed list")
+
+    created = 0
+    skipped = 0
+    try:
+        for persona_data in starters:
+            exists = db.query(Persona).filter(Persona.name == persona_data["name"]).first()
+            if exists:
+                skipped += 1
+                continue
+            db.add(Persona(name=persona_data["name"], prompt_text=persona_data["prompt_text"]))
+            created += 1
+
+        db.commit()
+        return {"created": created, "skipped": skipped, "total": len(starters)}
+    except Exception as exc:
+        logger.error(f"Seed personas failed: {exc}")
+        raise HTTPException(status_code=500, detail=f"Seed personas failed: {exc}")
+
+
+@router.get("/seed/status")
+async def seed_status(db: Session = Depends(get_db)):
+    """Return how many starter personas are missing."""
+    starters = _parse_persona_starters()
+
+    existing = {p.name for p in db.query(Persona).all()}
+    missing = [p for p in starters if p["name"] not in existing]
+    return {"missing": len(missing), "total": len(starters)}
 
 
 @router.get("/{persona_id}", response_model=PersonaResponse)
@@ -97,5 +139,3 @@ async def delete_persona(persona_id: int, db: Session = Depends(get_db)):
     logger.info(f"Deleted persona: id={persona_id}")
     
     return {"message": "Persona deleted successfully"}
-
-

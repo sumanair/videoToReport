@@ -2,9 +2,11 @@ import { Video, Persona } from '@/lib/api';
 import { SelectedVideosBar } from './SelectedVideosBar';
 import { VideoUpload } from './VideoUpload';
 import { YouTubeInput } from './YouTubeInput';
+import { BlockStorageInput } from './BlockStorageInput';
 import { ChatInterface } from './ChatInterface';
 import { SummaryView } from './SummaryView';
-import { MessageSquare, Upload } from 'lucide-react';
+import { ReportView } from './ReportView';
+import { Home, MessageSquare, Upload } from 'lucide-react';
 
 interface MainContentProps {
   videos: Video[];
@@ -17,6 +19,7 @@ interface MainContentProps {
   selectedPersonaId: number | null;
   onPersonaSelect: (id: number | null) => void;
   onManagePersonas: () => void;
+  onReportGenerated: () => void;
 }
 
 export function MainContent({
@@ -30,9 +33,19 @@ export function MainContent({
   selectedPersonaId,
   onPersonaSelect,
   onManagePersonas,
+  onReportGenerated,
 }: MainContentProps) {
   return (
     <main className="flex-1 h-screen overflow-hidden flex flex-col">
+      <div className="absolute top-4 right-6 z-10">
+        <button
+          className="inline-flex items-center justify-center h-9 w-9 rounded-full border border-border text-muted-foreground hover:text-foreground hover:bg-muted"
+          onClick={onClearSelection}
+          title="Home"
+        >
+          <Home className="h-4 w-4" />
+        </button>
+      </div>
       <div className="flex-1 overflow-auto p-6 lg:p-8">
         <div className="max-w-3xl mx-auto h-full flex flex-col">
           {/* Selected Videos Bar */}
@@ -60,6 +73,11 @@ export function MainContent({
               {/* Summary Section */}
               <div className="mb-6">
                 <SummaryView selectedIds={selectedIds} />
+              </div>
+
+              {/* Report Section */}
+              <div className="mb-6">
+                <ReportView selectedIds={selectedIds} onReportGenerated={onReportGenerated} />
               </div>
 
               {/* Chat */}
@@ -103,6 +121,17 @@ export function MainContent({
                   </div>
 
                   <YouTubeInput onVideoAdded={onVideoAdded} />
+                  
+                  <div className="relative">
+                    <div className="absolute inset-0 flex items-center">
+                      <div className="w-full border-t border-border" />
+                    </div>
+                    <div className="relative flex justify-center">
+                      <span className="bg-background px-4 text-sm text-muted-foreground">or</span>
+                    </div>
+                  </div>
+
+                  <BlockStorageInput onVideoAdded={onVideoAdded} />
                 </div>
               </div>
             </div>

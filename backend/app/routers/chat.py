@@ -15,9 +15,10 @@ from app.services.openai_service import (
     chat_with_videos_stream,
     summarize_videos_stream
 )
+from app.auth import require_auth
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_auth)])
 
 
 def get_videos_by_ids(video_ids: List[int], db: Session) -> List[dict]:
@@ -135,7 +136,7 @@ async def summarize(
     try:
         # Generate summary
         logger.info("Calling Azure OpenAI for summary...")
-        summary = await summarize_videos(videos)
+        summary = await summarize_videos(videos, detail=request.detail)
         logger.info(f"Summary generated, length={len(summary)}")
         
         return SummarizeResponse(
@@ -253,5 +254,3 @@ async def summarize_stream(
             "X-Accel-Buffering": "no"
         }
     )
-
-

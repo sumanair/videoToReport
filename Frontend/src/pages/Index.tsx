@@ -8,7 +8,7 @@ import { usePersonas } from '@/hooks/usePersonas';
 import { Toaster } from '@/components/ui/sonner';
 
 const Index = () => {
-  const { videos, loading, error, refresh, addVideo, deleteVideo } = useVideos();
+  const { videos, loading, error, refresh, addVideo, deleteVideo, deleteAll } = useVideos();
   const { 
     selectedIds, 
     toggleSelection, 
@@ -23,10 +23,14 @@ const Index = () => {
     createPersona,
     updatePersona,
     deletePersona,
+    seedPersonas,
   } = usePersonas();
 
   const [selectedPersonaId, setSelectedPersonaId] = useState<number | null>(null);
   const [personaManagerOpen, setPersonaManagerOpen] = useState(false);
+  const updateReportMeta = async () => {
+    await refresh();
+  };
 
   return (
     <div className="flex min-h-screen w-full bg-background">
@@ -41,6 +45,10 @@ const Index = () => {
           removeSelection(id);
           await deleteVideo(id);
         }}
+        onClearAll={async () => {
+          clearSelection();
+          await deleteAll();
+        }}
       />
       
       <MainContent
@@ -54,6 +62,7 @@ const Index = () => {
         selectedPersonaId={selectedPersonaId}
         onPersonaSelect={setSelectedPersonaId}
         onManagePersonas={() => setPersonaManagerOpen(true)}
+        onReportGenerated={updateReportMeta}
       />
 
       <PersonaManager
@@ -64,6 +73,7 @@ const Index = () => {
         onCreatePersona={createPersona}
         onUpdatePersona={updatePersona}
         onDeletePersona={deletePersona}
+        onSeedPersonas={seedPersonas}
       />
 
       <Toaster position="bottom-right" />

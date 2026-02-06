@@ -13,6 +13,7 @@ interface SidebarProps {
   isSelected: (id: number) => boolean;
   onToggle: (id: number) => void;
   onDelete?: (id: number) => Promise<void>;
+  onClearAll?: () => Promise<void>;
 }
 
 export function Sidebar({
@@ -23,6 +24,7 @@ export function Sidebar({
   isSelected,
   onToggle,
   onDelete,
+  onClearAll,
 }: SidebarProps) {
   return (
     <aside className="w-72 lg:w-80 h-screen flex flex-col bg-sidebar border-r border-sidebar-border">
@@ -87,6 +89,7 @@ export function Sidebar({
                     isSelected={isSelected(video.id)}
                     onToggle={onToggle}
                     onDelete={onDelete}
+                    reportDensity={video.report_density as 'none' | 'low' | 'medium' | 'high' | 'all' | undefined}
                   />
                 </div>
               ))}
@@ -97,8 +100,23 @@ export function Sidebar({
 
       {/* Footer */}
       <div className="p-4 border-t border-sidebar-border">
-        <div className="text-xs text-muted-foreground text-center">
-          {videos.filter(v => v.status === 'completed').length} of {videos.length} videos ready
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-xs text-muted-foreground">
+            {videos.filter(v => v.status === 'completed').length} of {videos.length} videos ready
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={videos.length === 0 || !onClearAll}
+            onClick={() => {
+              if (!onClearAll) return;
+              if (confirm('Delete all videos and local files? This cannot be undone.')) {
+                onClearAll();
+              }
+            }}
+          >
+            Clear all
+          </Button>
         </div>
       </div>
     </aside>

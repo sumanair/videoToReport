@@ -9,16 +9,20 @@ export function useVideos() {
   const fetchVideos = useCallback(async (showLoading = true) => {
     try {
       if (showLoading) {
-      setLoading(true);
+        setLoading(true);
       }
       setError(null);
       const data = await api.getVideos();
-      setVideos(data);
+      // Ensure data is always an array
+      setVideos(Array.isArray(data) ? data : []);
     } catch (err) {
+      console.error('Failed to fetch videos:', err);
       setError(err instanceof Error ? err.message : 'Failed to fetch videos');
+      // Keep videos as empty array on error
+      setVideos([]);
     } finally {
       if (showLoading) {
-      setLoading(false);
+        setLoading(false);
       }
     }
   }, []);
@@ -60,5 +64,15 @@ export function useVideos() {
     }
   }, []);
 
-  return { videos, loading, error, refresh, addVideo, deleteVideo };
+  const deleteAll = useCallback(async () => {
+    try {
+      await api.deleteAllVideos();
+      setVideos([]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete all videos');
+      throw err;
+    }
+  }, []);
+
+  return { videos, loading, error, refresh, addVideo, deleteVideo, deleteAll };
 }
